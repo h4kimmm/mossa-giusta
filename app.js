@@ -185,8 +185,9 @@ const Gm = {
   ccRes(g) { return g.white.result === 'win' ? '1-0' : g.black.result === 'win' ? '0-1' : '1/2-1/2'; },
   fromCc(g, me) {
     const meW = g.white.username.toLowerCase() === me.toLowerCase(); const eco = (g.pgn.match(/\[ECOUrl "[^"]*\/openings\/([^"]+)"\]/) || [])[1];
-    return { src: 'cc', id: 'cc' + (g.uuid || g.end_time), url: String(g.url || ''), pgn: g.pgn, t: g.end_time * 1000, tc: g.time_class, w: { n: g.white.username, r: g.white.rating }, b: { n: g.black.username, r: g.black.rating }, res: this.ccRes(g), me: meW ? 'w' : 'b', acc: g.accuracies ? { w: g.accuracies.white, b: g.accuracies.black } : null, op: eco ? decodeURIComponent(eco).replace(/-/g, ' ').replace(/\.\.\.|\d+\..*$/, '').trim() : '' };
+    return { src: 'cc', id: 'cc' + (g.uuid || g.end_time), url: String(g.url || ''), pgn: g.pgn, t: g.end_time * 1000, tc: g.time_class, w: { n: g.white.username, r: g.white.rating }, b: { n: g.black.username, r: g.black.rating }, res: this.ccRes(g), me: meW ? 'w' : 'b', acc: g.accuracies ? { w: g.accuracies.white, b: g.accuracies.black } : null, op: eco ? this.ccOp(eco) : '' };
   },
+  ccOp(slug) { const out = []; for (const w of decodeURIComponent(slug).replace(/\.\.\./g, '-').split('-')) { if (/^\d+\./.test(w) || /\d\.[A-Za-z]/.test(w)) break; out.push(w); } return out.join(' ').trim(); },
   fromLi(g, me) {
     const P = g.players, nm = p => (p.user && p.user.name) || (p.aiLevel ? 'Stockfish ' + p.aiLevel : 'Anonimo');
     const meW = nm(P.white).toLowerCase() === me.toLowerCase();
