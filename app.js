@@ -95,7 +95,7 @@ engine.listeners.push(s => { $('engHome').textContent = s === 'ready' ? 'Stockfi
 
 // ============ Aspetto: temi, pezzi, suoni ============
 const UI = {
-  s: Object.assign({ ui: 'auto', board: 'legno', pieces: 'cburnett', coords: true, anim: true, sound: true }, (() => { try { return JSON.parse(localStorage.getItem('mossagiusta.ui') || '{}'); } catch (e) { return {}; } })()),
+  s: Object.assign({ ui: 'auto', board: 'legno', pieces: 'cburnett', coords: true, anim: true, sound: true, snd: 'legno' }, (() => { try { return JSON.parse(localStorage.getItem('mossagiusta.ui') || '{}'); } catch (e) { return {}; } })()),
   UIS: [['auto', 'Automatico', ['#0e1014', '#171a21', '#ff6b3d']], ['notte', 'Notte', ['#0e1014', '#171a21', '#ff6b3d']], ['chiaro', 'Chiaro', ['#f4f5f8', '#ffffff', '#e8552b']], ['legno', 'Legno', ['#fbf8f3', '#3a281b', '#c8432c']], ['oceano', 'Oceano', ['#081521', '#0f2335', '#2ec4b6']], ['carbone', 'Carbone', ['#000000', '#111111', '#facc15']]],
   BOARDS: [['legno', 'Legno', '#f0d9b5', '#b58863'], ['verde', 'Verde', '#eeeed2', '#769656'], ['blu', 'Blu', '#dee3e6', '#8ca2ad'], ['marmo', 'Marmo', '#e8e8e8', '#a3a3a3'], ['corallo', 'Corallo', '#f5e3d7', '#d98c74'], ['viola', 'Viola', '#ece4f2', '#9a7fb3'], ['menta', 'Menta', '#e6f2ea', '#7fae94'], ['torneo', 'Torneo', '#f2f2e6', '#4d7a5a'], ['notte', 'Notte', '#9fa8b8', '#4b5568']],
   PIECES: [['cburnett', 'Classico'], ['merida', 'Merida'], ['staunty', 'Staunty'], ['maestro', 'Maestro'], ['california', 'California'], ['chessnut', 'Chessnut'], ['fantasy', 'Fantasy'], ['celtic', 'Celtico'], ['spatial', 'Spaziale'], ['pixel', 'Pixel'], ['shapes', 'Forme']],
@@ -109,6 +109,7 @@ const UI = {
     $('setBoard').onclick = e => { const b = e.target.closest('[data-k]'); if (b) this.put('board', b.dataset.k); };
     $('setPieces').onclick = e => { const b = e.target.closest('[data-k]'); if (b) this.put('pieces', b.dataset.k); };
     for (const k of ['coords', 'anim', 'sound']) { const el = $('set' + k[0].toUpperCase() + k.slice(1)); el.checked = this.s[k]; el.onchange = () => this.put(k, el.checked); }
+    $('setSnd').value = this.s.snd; $('setSnd').onchange = () => { this.put('snd', $('setSnd').value); sfx('move'); };
     new MutationObserver(() => { if (this.s.ui === 'auto') this.apply(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     this.apply();
   },
@@ -130,11 +131,25 @@ addEventListener('pointerdown', () => { try { if (!actx) actx = new (window.Audi
 function sfx(kind) {
   if (!UI.s.sound || !actx || actx.state !== 'running') return;
   try {
-    const t = actx.currentTime, len = kind === 'cap' ? .09 : .06, b = actx.createBuffer(1, actx.sampleRate * len, actx.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, kind === 'cap' ? 3 : 5);
-    const src = actx.createBufferSource(); src.buffer = b; const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = kind === 'cap' ? 900 : 1500; f.Q.value = .9;
-    const g = actx.createGain(); g.gain.value = kind === 'cap' ? .9 : .6; src.connect(f).connect(g).connect(actx.destination); src.start(t);
-    if (kind === 'check') { const o = actx.createOscillator(), og = actx.createGain(); o.frequency.value = 880; og.gain.setValueAtTime(.12, t); og.gain.exponentialRampToValueAtTime(.001, t + .25); o.connect(og).connect(actx.destination); o.start(t); o.stop(t + .25); }
+    const soft = UI.s.snd === 'morbido', out = actx.createGain(); out.gain.value = soft ? .55 : .8; out.connect(actx.destination);
+    // colpo di legno: tonfo grave + risonanze brevi + piccolo clic
+    const knock = (t, k) => {
+      const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime((soft ? 150 : 210) * k, t); o.frequency.exponentialRampToValueAtTime((soft ? 85 : 115) * k, t + .045);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.9, t + .003); g.gain.exponentialRampToValueAtTime(.0001, t + (soft ? .13 : .09));
+      o.connect(g).connect(out); o.start(t); o.stop(t + .16);
+      for (const [f, a, d] of soft ? [[480, .14, .05], [1040, .05, .03]] : [[640, .22, .05], [1380, .1, .03], [2350, .04, .018]]) {
+        const m = actx.createOscillator(), mg = actx.createGain(); m.frequency.value = f * k;
+        mg.gain.setValueAtTime(a, t); mg.gain.exponentialRampToValueAtTime(.0001, t + d); m.connect(mg).connect(out); m.start(t); m.stop(t + d + .02);
+      }
+      const n = actx.createBuffer(1, Math.floor(actx.sampleRate * .012), actx.sampleRate), nd = n.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length) ** 2;
+      const src = actx.createBufferSource(), bp = actx.createBiquadFilter(), ng = actx.createGain(); src.buffer = n; bp.type = 'bandpass'; bp.frequency.value = soft ? 1600 : 2600; bp.Q.value = 1.1; ng.gain.value = soft ? .12 : .28;
+      src.connect(bp).connect(ng).connect(out); src.start(t);
+    };
+    const t = actx.currentTime + .005;
+    if (kind === 'cap') { knock(t, 1.08); knock(t + .045, .92); } else knock(t, 1);
+    if (kind === 'check') { const b = actx.createOscillator(), bg = actx.createGain(); b.type = 'triangle'; b.frequency.value = 1320; bg.gain.setValueAtTime(.0001, t + .03); bg.gain.exponentialRampToValueAtTime(.08, t + .04); bg.gain.exponentialRampToValueAtTime(.0001, t + .4); b.connect(bg).connect(out); b.start(t + .03); b.stop(t + .45); }
   } catch (e) {}
 }
 
