@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mossa Giusta: allenati a scacchi</title>
+<meta name="claude:search" content="Sito completo per migliorare a scacchi con il motore Stockfish nel browser. Si gioca contro Stockfish a otto livelli, si analizzano le partite da PGN con precisione ed errori mossa per mossa, si studiano e allenano le aperture con ripasso programmato, si risolvono tattiche e si giocano finali teorici. Scacchiera in legno chiaro e scuro, simile a uno strumento di analisi come quelli dei grandi siti di scacchi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="pieces/preview.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" id="pieceCss" href="pieces/cburnett.css">
+<script>try{const s=JSON.parse(localStorage.getItem("mossagiusta.ui")||"{}");const r=document.documentElement;if(s.ui&&s.ui!=="auto")r.dataset.ui=s.ui;else if(r.dataset.theme==="light"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme: light)").matches))r.dataset.ui="chiaro";if(s.board)r.dataset.board=s.board;if(s.pieces)document.getElementById("pieceCss").href="pieces/"+s.pieces+".css"}catch(e){}</script>
+</head>
+<body>
+<header><div class="in">
+  <a class="logo" href="#home"><span class="mark"><i class="pc wN"></i></span>Mossa Giusta</a>
+  <nav id="nav">
+    <a href="#home">Home</a><a href="#gioca">Gioca</a><a href="#analisi">Analisi</a><a href="#partite">Le mie partite</a><a href="#aperture">Aperture</a><a href="#teoria-siciliana" data-v="teoria">Teoria</a><a href="#tattiche">Tattiche</a><a href="#finali">Finali</a><a href="#impara">Impara</a>
+  </nav>
+  <button class="hbtn" id="openSet" aria-label="Impostazioni"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Aspetto</span></button>
+</div></header>
+<nav class="tabbar" id="tabbar">
+  <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a><a href="#gioca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/></svg>Gioca</a><a href="#analisi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>Analisi</a><a href="#partite"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Partite</a><button id="openMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Altro</button>
+</nav>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Impostazioni">
+  <div class="row" style="justify-content:space-between"><h2 style="margin:0">Menu e aspetto</h2><button id="closeSet" aria-label="Chiudi">Chiudi</button></div>
+  <div class="mnav" style="margin-top:14px"><a href="#aperture">Aperture</a><a href="#teoria-siciliana">Teoria</a><a href="#tattiche">Tattiche</a><a href="#finali">Finali</a><a href="#impara">Impara</a><a href="#partite">Le mie partite</a></div>
+  <h3>Tema dell'interfaccia</h3><div class="opts" id="setUi"></div>
+  <h3>Scacchiera</h3><div class="opts" id="setBoard"></div>
+  <h3>Pezzi</h3><div class="opts" id="setPieces"></div>
+  <h3>Opzioni</h3>
+  <label class="row" style="margin:6px 0"><input type="checkbox" id="setCoords" checked> Coordinate sulla scacchiera</label>
+  <label class="row" style="margin:6px 0"><input type="checkbox" id="setAnim" checked> Animazione delle mosse</label>
+  <label class="row" style="margin:6px 0"><input type="checkbox" id="setSound" checked> Suoni delle mosse</label>
+  <p class="small mute" style="margin-top:16px">Pezzi dai set liberi di lichess: cburnett e merida (GPLv2+), chessnut (Apache 2.0), fantasy, celtic e spatial di Maurizio Monge (MIT), shapes (CC BY-SA 4.0), pixel (AGPLv3+), maestro e staunty di sadsnake1 e california di Jerry S. (CC BY-NC-SA 4.0).</p>
+</aside>
+<main>
+
+<!-- HOME -->
+<section class="view" id="v-home">
+  <div class="hero">
+    <div>
+      <h1>Allenati ogni giorno e <em>diventa più forte</em> a scacchi</h1>
+      <p class="lead">Gioca contro Stockfish, analizza le tue partite mossa per mossa, impara le aperture con il ripasso programmato e risolvi tattiche. Tutto gira nel tuo browser.</p>
+      <div class="row"><a href="#gioca"><button class="pri">Gioca contro Stockfish</button></a><a href="#analisi"><button>Analizza una partita</button></a></div>
+      <p class="engst" id="engHome">Caricamento del motore Stockfish 18…</p>
+    </div>
+    <div>
+      <div id="heroBoard"></div>
+      <p class="small mute" style="margin-top:8px">La «partita dell'Opera», Morphy contro il Duca di Brunswick e il Conte Isouard, Parigi 1858: 17.Td8 matto.</p>
+    </div>
+  </div>
+  <div class="cards">
+    <div class="card"><h3>Il piano di oggi</h3><ul class="plan" id="plan"></ul></div>
+    <div class="card"><div class="mute small">Tattiche risolte</div><div class="big" id="stPuz">0</div><div class="small mute" id="stPuz2"></div></div>
+    <div class="card"><div class="mute small">Varianti d'apertura imparate</div><div class="big" id="stOp">0</div><div class="small mute" id="stOp2"></div></div>
+    <div class="card"><div class="mute small">Partite contro Stockfish</div><div class="big" id="stGames">0</div><div class="small mute" id="stGames2"></div></div>
+  </div>
+  <div class="band">
+    <h2>Cosa trovi nel sito</h2>
+    <div class="cards">
+      <a class="card" href="#gioca"><h3>Gioca</h3>Otto livelli, dal principiante a Stockfish al massimo. Suggerimenti, mossa indietro e nome dell'apertura in tempo reale.</a>
+      <a class="card" href="#analisi"><h3>Analisi</h3>Incolla un PGN da Chess.com o Lichess: precisione, imprecisioni, errori, la mossa migliore e il grafico della partita.</a>
+      <a class="card" href="#aperture"><h3>Aperture</h3>Oltre 20 aperture e più di 60 varianti spiegate in italiano, da studiare e poi rigiocare a memoria.</a>
+      <a class="card" href="#teoria-siciliana"><h3>Teoria</h3>Guide approfondite su Difesa Siciliana e Gambetto di Donna: strutture, piani, tattiche e albero delle varianti commentate.</a>
+      <a class="card" href="#tattiche"><h3>Tattiche</h3>Trappole d'apertura famose, schemi di matto e gli errori delle tue partite trasformati in esercizi.</a>
+      <a class="card" href="#finali"><h3>Finali</h3>Matti elementari, opposizione, Lucena e Philidor da giocare contro il motore.</a>
+      <a class="card" href="#impara"><h3>Impara</h3>Principi, temi tattici, strategia e un metodo di allenamento settimanale.</a>
+    </div>
+  </div>
+</section>
+
+<!-- GIOCA -->
+<section class="view" id="v-gioca">
+  <div class="wrap">
+    <div><div class="bwrap"><div class="evbar" id="pEv" hidden><span style="top:2px">B</span><b></b></div><div id="pBoard" style="flex:1"></div></div></div>
+    <div>
+      <div class="panel">
+        <div class="status" id="pStatus">Tocca a te</div>
+        <div class="small mute" id="pOpening">&nbsp;</div>
+      </div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between"><h3 style="margin:0">Nuova partita</h3><span class="small mute">Elo indicativi</span></div>
+        <label class="small mute" for="pLevel">Livello di Stockfish</label>
+        <select id="pLevel" style="width:100%;margin:4px 0 10px"></select>
+        <div class="row" id="pColor"><button data-c="w">Bianco</button><button data-c="b">Nero</button><button data-c="r">Casuale</button><button class="pri" id="pNew" style="margin-left:auto">Inizia</button></div>
+      </div>
+      <div class="panel">
+        <div class="moves" id="pMoves"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="pUndo">Annulla mossa</button><button id="pHint">Suggerimento</button><button id="pFlip">Gira</button><button id="pResign">Abbandona</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label class="row small"><input type="checkbox" id="pShowEv"> Mostra valutazione</label>
+          <button id="pAnalyze" class="pri" style="margin-left:auto">Analizza la partita</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ANALISI -->
+<section class="view" id="v-analisi">
+  <div class="wrap">
+    <div>
+      <div class="bwrap"><div class="evbar" id="aEv"><span style="top:2px" id="aEvTxt"></span><b></b></div><div id="aBoard" style="flex:1"></div></div>
+      <div class="row" style="margin-top:10px;justify-content:center">
+        <button id="aFirst" aria-label="Inizio">«</button><button id="aPrev" aria-label="Indietro">‹</button><button id="aNext" aria-label="Avanti">›</button><button id="aLast" aria-label="Fine">»</button><button id="aFlip">Gira</button><button id="aBack" hidden>Torna alla partita</button>
+      </div>
+      <div style="margin-top:12px"><svg class="graph" id="aGraph" aria-label="Grafico della valutazione"></svg></div>
+    </div>
+    <div>
+      <div class="panel" id="aInput">
+        <h3>Carica una partita</h3>
+        <p class="small mute">Incolla il PGN (da Chess.com: Condividi → PGN; da Lichess: Condividi ed esporta), carica un file .pgn oppure muovi i pezzi sulla scacchiera.</p>
+        <textarea id="aPgn" placeholder="1. e4 e5 2. Cf3 ..."></textarea>
+        <div class="row" style="margin-top:8px">
+          <button class="pri" id="aRun">Analizza</button>
+          <select id="aDepth" aria-label="Profondità"><option value="10">Rapida</option><option value="13" selected>Normale</option><option value="16">Profonda</option></select>
+          <select id="aMe" aria-label="Il tuo colore"><option value="">Io giocavo…</option><option value="w">col Bianco</option><option value="b">col Nero</option></select>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="aLastGame">Ultima partita giocata</button><button id="aSample">Esempio</button>
+          <label class="row"><span class="mute small">File .pgn</span><input type="file" id="aFile" accept=".pgn,.txt"></label>
+        </div>
+        <div class="row" style="margin-top:8px"><input type="text" id="aFen" placeholder="Oppure incolla una FEN" style="flex:1"><button id="aLoadFen">Carica FEN</button><button id="aReset">Nuova scacchiera</button></div>
+        <div id="aProg" hidden style="margin-top:12px"><div class="prog"><b></b></div><div class="small mute" id="aProgTxt"></div></div>
+        <div class="fb no" id="aErr" hidden></div>
+      </div>
+      <div class="panel" id="aSummary" hidden></div>
+      <div class="panel">
+        <div id="aMoveInfo" class="small"></div>
+        <div class="moves" id="aMoves" style="margin-top:8px"></div>
+      </div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between"><h3 style="margin:0">Motore</h3><label class="row small"><input type="checkbox" id="aLive" checked> Analisi dal vivo</label></div>
+        <div class="lines" id="aLines"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PARTITE -->
+<section class="view" id="v-partite">
+  <div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:14px">
+    <div><h1 style="margin-bottom:.15em">Le mie partite</h1><p class="mute" style="margin:0">Collega il tuo account e le partite arrivano da sole: ogni volta che apri questa pagina scarico quelle nuove.</p></div>
+  </div>
+  <div class="wrap" style="--bsz:400px">
+    <div class="side">
+      <div class="panel">
+        <h3>Account</h3>
+        <label class="small mute" for="gCc">Nome utente Chess.com</label>
+        <input type="text" id="gCc" placeholder="es. hikaru" autocomplete="off" style="width:100%;margin:4px 0 10px">
+        <label class="small mute" for="gLi">Nome utente Lichess (facoltativo)</label>
+        <input type="text" id="gLi" placeholder="es. DrNykterstein" autocomplete="off" style="width:100%;margin:4px 0 10px">
+        <div class="row"><button class="pri" id="gSync">Importa partite</button><span class="small mute" id="gWhen"></span></div>
+        <div class="fb no" id="gErr" hidden></div>
+      </div>
+      <div class="panel" id="gStats" hidden></div>
+    </div>
+    <div class="side">
+      <div class="panel">
+        <div class="row" style="justify-content:space-between"><h3 style="margin:0">Partite recenti</h3>
+          <div class="seg" id="gFilter"><button data-f="all" class="on">Tutte</button><button data-f="rapid">Rapid</button><button data-f="blitz">Blitz</button><button data-f="bullet">Bullet</button><button data-f="daily">Daily</button></div></div>
+        <div class="glist" id="gList" style="margin-top:12px"><p class="mute">Inserisci il tuo nome utente e premi «Importa partite».</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- APERTURE -->
+<section class="view" id="v-aperture">
+  <div class="wrap">
+    <div>
+      <div id="oBoard"></div>
+      <div class="panel" style="margin-top:12px">
+        <div class="status" id="oStatus">Scegli un'apertura dalla lista</div>
+        <div class="small" id="oNote"></div>
+        <div class="fb info small" id="oCom" hidden></div>
+        <div class="moves" id="oMoves" style="margin-top:8px;max-height:180px"></div>
+        <div class="row" style="margin-top:10px" id="oCtrl">
+          <button id="oPrev" aria-label="Indietro">‹</button><button id="oNext" aria-label="Avanti">›</button>
+          <button id="oHint">Suggerimento</button><button id="oShow">Mostra mossa</button><button id="oRestart">Ricomincia</button><button id="oTrain" class="pri">Allenati su questa linea</button>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <h2>Aperture</h2>
+        <p class="small mute">Apri un'apertura, leggi le idee e scegli una variante: con «Studia» la scorri mossa per mossa, con «Allenati» la rigiochi a memoria. Le varianti tornano in ripasso a intervalli crescenti (1, 3, 7, 14, 30 giorni).</p>
+        <div class="row"><button class="pri" id="oDue">Ripasso del giorno</button><input type="text" id="oSearch" placeholder="Cerca un'apertura" style="flex:1"></div>
+        <div class="olist" id="oList"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TEORIA -->
+<section class="view" id="v-teoria">
+  <div class="row" id="thTabs" style="margin-bottom:14px"><a href="#teoria-siciliana"><button data-t="siciliana">Difesa Siciliana</button></a><a href="#teoria-gambetto"><button data-t="gambetto">Gambetto di Donna</button></a></div>
+  <div class="hero" style="padding-top:0">
+    <div><h1 id="thTitle"></h1><p class="lead" id="thLead"></p><div class="toc scroll" id="thToc"></div></div>
+    <div><div id="thBoard"></div></div>
+  </div>
+  <div class="learn" id="thBody"></div>
+  <div class="band"><h2>Albero delle varianti</h2><p style="color:#e8d6bd">Ogni variante è commentata mossa per mossa: «Studia» la scorre con le spiegazioni, «Allenati» te la fa rigiocare a memoria.</p><div class="cards" id="thTree"></div></div>
+  <div class="learn"><h2 id="th-partite">Partite da studiare</h2><ul id="thGames"></ul></div>
+</section>
+
+<!-- TATTICHE -->
+<section class="view" id="v-tattiche">
+  <div class="wrap">
+    <div><div id="tBoard"></div></div>
+    <div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between"><h3 id="tTitle" style="margin:0">Tattiche</h3><span class="tag c-best" id="tTheme"></span></div>
+        <div class="status" id="tStatus" style="margin-top:6px"></div>
+        <div class="small mute" id="tCtx"></div>
+        <div id="tFb"></div>
+        <div class="row"><button id="tHint">Suggerimento</button><button id="tSol">Soluzione</button><button id="tRetry">Riprova</button><button class="pri" id="tNext">Successivo</button></div>
+      </div>
+      <div class="panel">
+        <div class="row" id="tFilter"><button data-f="all">Tutti</button><button data-f="trap">Trappole d'apertura</button><button data-f="mate">Schemi di matto</button><button data-f="mine">I miei errori</button></div>
+        <div class="small mute" id="tCount" style="margin:8px 0"></div>
+        <div class="pchips" id="tList"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINALI -->
+<section class="view" id="v-finali">
+  <div class="wrap">
+    <div><div id="fBoard"></div></div>
+    <div>
+      <div class="panel">
+        <h3 id="fTitle">Finali</h3>
+        <div class="status" id="fStatus"></div>
+        <p class="small" id="fTip"></p>
+        <div class="row"><button id="fRestart">Ricomincia</button><button id="fUndo">Annulla mossa</button><button id="fHint">Suggerimento</button></div>
+      </div>
+      <div class="panel"><h3>Scegli un finale</h3><p class="small mute">Giochi contro Stockfish al massimo livello: se sbagli tecnica, il motore ne approfitta.</p><div id="fList"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- IMPARA -->
+<section class="view" id="v-impara">
+  <div class="learn">
+    <h1>Impara: le basi per migliorare davvero</h1>
+    <p class="lead mute">Una guida pratica: cosa studiare, in che ordine e come usare gli strumenti del sito.</p>
+    <div class="toc scroll"><a href="#impara" data-to="l-aperture">Principi d'apertura</a><a href="#impara" data-to="l-tattica">Tattica</a><a href="#impara" data-to="l-strategia">Strategia</a><a href="#impara" data-to="l-finali">Finali</a><a href="#impara" data-to="l-metodo">Come allenarsi</a><a href="#impara" data-to="l-analisi">Come analizzare</a></div>
+
+    <h2 id="l-aperture">Principi d'apertura</h2>
+    <ol>
+      <li><b>Controlla il centro.</b> I pedoni in e4, d4 (o e5, d5) danno spazio e libertà ai pezzi.</li>
+      <li><b>Sviluppa i pezzi leggeri.</b> Prima cavalli e alfieri, poi la donna. Ogni mossa dovrebbe portare in gioco un pezzo nuovo.</li>
+      <li><b>Arrocca presto.</b> Il re al centro è un bersaglio quando le colonne si aprono.</li>
+      <li><b>Non muovere lo stesso pezzo due volte</b> senza un motivo concreto, e non uscire troppo presto con la donna.</li>
+      <li><b>Collega le torri</b> e mettile sulle colonne aperte o semiaperte.</li>
+      <li><b>Capisci, non memorizzare.</b> Per ogni apertura impara le idee: dove vanno i pezzi, quali spinte di pedone liberano il gioco, qual è il piano tipico.</li>
+    </ol>
+    <p>Sotto 1500 di Elo basta un repertorio piccolo: una risposta a 1.e4, una a 1.d4 e un'apertura con il Bianco. Nella sezione <a href="#aperture">Aperture</a><a href="#teoria-siciliana" data-v="teoria">Teoria</a> trovi tutto questo, con il ripasso programmato.</p>
+
+    <h2 id="l-tattica">Tattica: il 90% delle partite si decide qui</h2>
+    <ul>
+      <li><b>Forchetta:</b> un pezzo attacca due bersagli insieme. Il cavallo è il re delle forchette.</li>
+      <li><b>Inchiodatura:</b> un pezzo non può muoversi perché scoprirebbe un pezzo più prezioso (o il re) dietro di lui.</li>
+      <li><b>Infilata:</b> l'opposto dell'inchiodatura: il pezzo di valore è davanti, si sposta e quello dietro cade.</li>
+      <li><b>Attacco di scoperta:</b> un pezzo si sposta e libera la linea di un altro. Se il pezzo che si sposta dà anche scacco, è uno scacco doppio.</li>
+      <li><b>Sovraccarico e deviazione:</b> un difensore ha troppi compiti; lo costringi ad abbandonarne uno.</li>
+      <li><b>Adescamento:</b> con un sacrificio attiri un pezzo (spesso il re) su una casa fatale.</li>
+      <li><b>Matti tipici:</b> ultima traversa, affogato, Anastasia, arabo, Boden. Li trovi in <a href="#tattiche">Tattiche</a>.</li>
+    </ul>
+    <p>Prima di ogni mossa chiediti: <b>quali sono gli scacchi, le catture e le minacce</b>, per me e per l'avversario? Questa semplice abitudine elimina la maggior parte degli errori gravi.</p>
+
+    <h2 id="l-strategia">Strategia</h2>
+    <ul>
+      <li><b>Pezzi attivi:</b> un pezzo che controlla molte case vale più di uno passivo.</li>
+      <li><b>Struttura di pedoni:</b> pedoni isolati, doppiati e arretrati sono debolezze; i pedoni passati sono forza.</li>
+      <li><b>Case deboli:</b> una casa che nessun pedone avversario può più attaccare è l'avamposto ideale per un cavallo.</li>
+      <li><b>Alfiere buono e cattivo:</b> l'alfiere è «cattivo» quando i tuoi pedoni sono sul suo stesso colore.</li>
+      <li><b>Colonne aperte:</b> occupale con le torri e cerca di entrare in settima traversa.</li>
+      <li><b>Piano:</b> attacca dove hai più spazio, e dove la catena di pedoni punta.</li>
+    </ul>
+
+    <h2 id="l-finali">Finali essenziali</h2>
+    <ul>
+      <li>Matto con donna e con torre: devi saperlo fare senza pensare.</li>
+      <li><b>Opposizione:</b> nei finali di pedone, chi deve muovere spesso perde terreno.</li>
+      <li><b>Regola del quadrato:</b> per capire se il re raggiunge un pedone passato.</li>
+      <li><b>Lucena</b> (vincere con torre e pedone) e <b>Philidor</b> (pattare con la torre): le due posizioni più importanti dei finali di torre.</li>
+      <li>Nel finale il re è un pezzo d'attacco: portalo al centro.</li>
+    </ul>
+    <p>Allenali in <a href="#finali">Finali</a>, contro Stockfish al massimo livello.</p>
+
+    <h2 id="l-metodo">Come allenarsi: una settimana tipo</h2>
+    <ul>
+      <li><b>Ogni giorno, 15 minuti di tattica.</b> Meglio poche tattiche capite che tante tirate a indovinare.</li>
+      <li><b>3–4 partite lente a settimana</b> (almeno 15+10). Il blitz diverte, ma si impara giocando con calma.</li>
+      <li><b>Analizza ogni partita lenta.</b> Prima da solo, poi con il motore.</li>
+      <li><b>10 minuti di ripasso aperture</b> con il «Ripasso del giorno».</li>
+      <li><b>Un finale a settimana.</b></li>
+      <li><b>Studia partite di maestri:</b> prova a indovinare la mossa successiva prima di guardarla.</li>
+    </ul>
+
+    <h2 id="l-analisi">Come analizzare le tue partite</h2>
+    <ol>
+      <li>Ripassa la partita senza motore e segna i momenti in cui eri indeciso.</li>
+      <li>Incolla il PGN in <a href="#analisi">Analisi</a> e scegli con quale colore giocavi.</li>
+      <li>Concentrati sugli <b>errori gravi</b> (??) e sugli <b>errori</b> (?): guarda la mossa migliore e chiediti perché non l'hai vista.</li>
+      <li>Muovi i pezzi sulla scacchiera per esplorare le alternative: il motore valuta ogni posizione dal vivo.</li>
+      <li>Gli errori diventano esercizi nella sezione <a href="#tattiche">Tattiche → I miei errori</a>.</li>
+    </ol>
+  </div>
+</section>
+</main>
+<footer>Motore: Stockfish 18 (stockfish.js, GPLv3) eseguito nel tuo browser. Regole: chess.js (BSD). Pezzi: set liberi di lichess (licenze nel pannello Aspetto). I progressi restano salvati in questo browser.</footer>
+<script src="chess.js"></script>
+<script src="data.js"></script>
+<script src="theory.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
