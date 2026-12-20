@@ -90,8 +90,8 @@ class Engine {
     if (this.cur && !this.cur.stopping) { this.cur.stopping = true; this.send('stop'); }
   }
 }
-const engine = new Engine('stockfish-18-lite-single.js');
-engine.listeners.push(s => { $('engHome').textContent = s === 'ready' ? 'Stockfish 18 è pronto nel tuo browser.' : 'Il motore non si è caricato: prova con un browser aggiornato (Chrome, Edge, Firefox o Safari).'; });
+const engine = new Engine('stockfish-19-lite-single.js');
+engine.listeners.push(s => { $('engHome').textContent = s === 'ready' ? 'Stockfish 19 è pronto nel tuo browser.' : 'Il motore non si è caricato: prova con un browser aggiornato (Chrome, Edge, Firefox o Safari).'; });
 
 // ============ Aspetto: temi, pezzi, suoni ============
 const UI = {
@@ -720,7 +720,7 @@ const An = {
     engine.run(n.fen, {
       depth: 20, multipv: 3, onInfo: r => {
         if (tok !== this.ltok) return;
-        $('aLines').innerHTML = `<p class="engst">Stockfish 18 · profondità ${r.depth}</p>` + r.lines.filter(Boolean).map(l => `<div data-u="${esc(l.pv[0])}" style="cursor:pointer"><b>${esc(fmt(l))}</b> ${esc(pvSan(n.fen, l.pv, 8))}</div>`).join('');
+        $('aLines').innerHTML = `<p class="engst">Stockfish 19 · profondità ${r.depth}</p>` + r.lines.filter(Boolean).map(l => `<div data-u="${esc(l.pv[0])}" style="cursor:pointer"><b>${esc(fmt(l))}</b> ${esc(pvSan(n.fen, l.pv, 8))}</div>`).join('');
         if (r.lines[0] && (this.v || !this.rep)) setEvBar($('aEv'), r.lines[0]);
       }
     });
