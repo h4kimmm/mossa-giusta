@@ -161,7 +161,7 @@ const Gm = {
     $('gCc').value = this.d.cc; $('gLi').value = this.d.li;
     $('gSync').onclick = () => this.sync(true);
     $('gFilter').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; this.f = b.dataset.f; $('gFilter').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); this.render(); };
-    $('gList').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = this.d.games.find(x => x.id === b.dataset.g); if (!g) return; $('aPgn').value = g.pgn; $('aMe').value = g.me; if (An.loadPgn(g.pgn, g.me)) { location.hash = 'analisi'; setTimeout(() => An.analyse(), 80); } });
+    $('gList').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; const g = this.d.games.find(x => x.id === b.dataset.g); if (!g) return; $('aPgn').value = g.pgn; $('aMe').value = g.me; if (An.loadPgn(g.pgn, g.me)) { An.ext = g.acc ? { ...g.acc, src: g.src === 'cc' ? 'Chess.com' : 'Lichess' } : null; location.hash = 'analisi'; setTimeout(() => An.analyse(), 80); } });
   },
   save() { try { localStorage.setItem('mossagiusta.games', JSON.stringify(this.d)); } catch (e) {} },
   show() { this.render(); if ((this.d.cc || this.d.li) && Date.now() - this.d.at > 5 * 60e3) this.sync(false); },
@@ -599,7 +599,7 @@ const An = {
     if (!ok) { this.err('Non riesco a leggere questo PGN. Controlla che le mosse siano complete e corrette.'); return false; }
     const hdr = c.header(); const hist = c.history({ verbose: true });
     const start = hdr.FEN || START; const g = new Chess(start);
-    this.reset(start); this.hdr = hdr; this.me = me || null;
+    this.reset(start); this.hdr = hdr; this.me = me || null; this.ext = null;
     for (const m of hist) { g.move(m.san); this.pos.push({ fen: g.fen(), san: m.san, uci: m.from + m.to + (m.promotion || ''), from: m.from, to: m.to }); }
     if (me) this.b.flip(me);
     this.go(ix != null ? ix : 0); this.list(); return true;
@@ -690,17 +690,26 @@ const An = {
       const r = { cls, loss, bestUci };
       if (bestUci) { const c = new Chess(prev.fen); const m = uciMove(c, bestUci); r.bestSan = m && m.san; r.line = pvSan(prev.fen, this.best[i - 1], 7); }
       rep.push(r);
-      acc[mover].push(Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669)));
+      acc[mover].push(after >= before ? 100 : Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411 + 1)));
       cnt[mover][cls] = (cnt[mover][cls] || 0) + 1;
     }
     this.rep = rep;
-    const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : '–';
+    // precisione della partita con il metodo di Lichess: media pesata sulla volatilità + media armonica
+    const wps = this.pos.map((p, i) => wpOf(score(this.ev[i])));
+    const ws = Math.max(2, Math.min(8, Math.floor((wps.length - 1) / 10)));
+    const wins = []; for (let k = 0; k < Math.min(ws, wps.length) - 2; k++) wins.push(wps.slice(0, ws));
+    for (let k = 0; k + ws <= wps.length; k++) wins.push(wps.slice(k, k + ws));
+    const sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length); };
+    const wts = wins.map(w => Math.max(.5, Math.min(12, sd(w))));
+    const per = { w: [], b: [] }; let mi = { w: 0, b: 0 };
+    for (let i = 1; i < this.pos.length; i++) { const c = this.pos[i - 1].fen.split(' ')[1]; per[c].push([acc[c][mi[c]++], wts[i - 1] ?? 1]); }
+    const avg = c => { const a = per[c]; if (!a.length) return '–'; const wm = a.reduce((x, [v, w]) => x + v * w, 0) / a.reduce((x, [, w]) => x + w, 0); const hm = a.length / a.reduce((x, [v]) => x + 1 / Math.max(v, .01), 0); return ((wm + hm) / 2).toFixed(1); };
     const W = this.hdr.White || 'Bianco', B = this.hdr.Black || 'Nero';
     const on = openingName(this.pos.map(p => p.fen));
     const rows = ['book', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'].map(k => `<tr><td><span class="tag c-${k}">${CLS[k][0]}</span></td><td>${cnt.w[k] || 0}</td><td>${cnt.b[k] || 0}</td></tr>`).join('');
     let h = `<h3>Resoconto</h3>${on ? `<p class="small mute">Apertura: ${esc(on)}</p>` : ''}
-      <div class="acc"><div class="card"><div class="small mute">${esc(W)}</div><div class="big">${avg(acc.w)}%</div><div class="small mute">precisione</div></div>
-      <div class="card"><div class="small mute">${esc(B)}</div><div class="big">${avg(acc.b)}%</div><div class="small mute">precisione</div></div></div>
+      <div class="acc"><div class="card"><div class="small mute">${esc(W)}</div><div class="big">${avg('w')}%</div><div class="small mute">precisione${this.ext && this.ext.w != null ? ' · ' + esc(this.ext.src) + ' ' + esc(Number(this.ext.w).toFixed(1)) + '%' : ''}</div></div>
+      <div class="card"><div class="small mute">${esc(B)}</div><div class="big">${avg('b')}%</div><div class="small mute">precisione${this.ext && this.ext.b != null ? ' · ' + esc(this.ext.src) + ' ' + esc(Number(this.ext.b).toFixed(1)) + '%' : ''}</div></div></div>
       <table class="cnt" style="margin-top:10px"><tr><td></td><td class="small mute">Bianco</td><td class="small mute">Nero</td></tr>${rows}</table>`;
     const mineCnt = this.me ? rep.filter((r, i) => r && ['mistake', 'blunder'].includes(r.cls) && this.pos[i - 1].fen.split(' ')[1] === this.me && r.bestSan).length : 0;
     if (this.me) h += `<div class="row" style="margin-top:10px"><button id="aSaveMine" class="pri" ${mineCnt ? '' : 'disabled'}>Salva i miei ${mineCnt} errori come esercizi</button></div>`;
