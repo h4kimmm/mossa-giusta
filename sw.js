@@ -1,6 +1,6 @@
 // Cache per usare Mossa Giusta anche offline (tranne l'import delle partite).
-const C = 'mossagiusta-v1';
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'style.css', 'app.js', 'data.js', 'theory.js', 'chess.js', 'stockfish-19-lite-single.js', 'stockfish-19-lite-single.wasm', 'pieces/cburnett.css', 'pieces/preview.css', 'icon-192.png']))); });
+const C = 'mossagiusta-v2';
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'style.css', 'app.js', 'data.js', 'theory.js', 'explain.js', 'train.js', 'puzzles.csv', 'chess.js', 'stockfish-19-lite-single.js', 'stockfish-19-lite-single.wasm', 'pieces/cburnett.css', 'pieces/preview.css', 'icon-192.png']))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);

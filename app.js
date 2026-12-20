@@ -1,4 +1,3 @@
-{
 // ============ Utilità ============
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,6 +27,7 @@ function pvSan(fen, pv, n = 8) {
   }
   return out.join(' ');
 }
+const cap1 = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 function sanToUci(fen, san) { const c = new Chess(fen); const m = c.move(san, { sloppy: true }); return m ? m.from + m.to + (m.promotion || '') : null; }
 
 // ============ Salvataggio ============
@@ -256,7 +256,7 @@ class Board {
       sfx(nc.in_check() ? 'check' : cnt(nc) < cnt(prev) ? 'cap' : 'move');
     }
     this.noAnim = false;
-    this.fen = fen; this.c = new Chess(fen); this.last = o.last !== undefined ? o.last : this.last; this.arrows = o.arrows || []; this.sel = null; this.hint = o.hint || null;
+    this.fen = fen; this.c = new Chess(fen); this.last = o.last !== undefined ? o.last : this.last; this.arrows = o.arrows || []; this.sel = null; this.hint = o.hint || null; this.marks = o.marks || {};
     this.legal = this.c.moves({ verbose: true }); this.render();
   }
   flip(c) { this.orient = c || (this.orient === 'w' ? 'b' : 'w'); this.render(); }
@@ -275,6 +275,7 @@ class Board {
       if (chk === sq) cls += ' chk';
       if (dests.includes(sq)) cls += p ? ' cap' : ' dot';
       if (this.hint === sq) cls += ' hintsq';
+      if (this.marks && this.marks[sq]) cls += ' mk-' + this.marks[sq];
       h += `<div class="${cls}" data-sq="${sq}">`;
       if (f === 0) h += `<span class="co r">${sq[1]}</span>`;
       if (r === 7) h += `<span class="co f">${sq[0]}</span>`;
@@ -307,6 +308,7 @@ class Board {
   down(e) {
     if (e.button > 0 || this.promoOpen) return;
     const sq = this.sqFromEvent(e); if (!sq) return;
+    if (this.o.onSquare) { this.o.onSquare(sq); return; }
     const p = this.c.get(sq);
     if (this.sel && this.sel !== sq && this.legal.some(m => m.from === this.sel && m.to === sq)) { this.try(this.sel, sq); return; }
     if (p && p.color === this.c.turn() && this.canMove() && this.legal.some(m => m.from === sq)) {
@@ -394,15 +396,16 @@ function nameAt(fen) {
 function openingName(fens) { let best = null; for (const f of fens) { const n = nameAt(f); if (n) best = n; } return best; }
 
 // ============ Router ============
-const views = ['home', 'gioca', 'analisi', 'partite', 'aperture', 'teoria', 'tattiche', 'finali', 'impara'];
+const views = ['home', 'gioca', 'analisi', 'partite', 'puzzle', 'errori', 'aperture', 'teoria', 'tattiche', 'visione', 'finali', 'impara'];
 function route() {
   let v = location.hash.slice(1); const th = v.startsWith('teoria-') ? v.slice(7) : null; if (th) v = 'teoria'; if (!views.includes(v)) v = 'home';
   views.forEach(x => $('v-' + x).classList.toggle('cur', x === v));
   document.querySelectorAll('#nav a, #tabbar a').forEach(a => a.classList.toggle('cur', a.getAttribute('href') === '#' + v || a.dataset.v === v));
-  $('openMenu').classList.toggle('cur', ['aperture', 'teoria', 'tattiche', 'finali', 'impara'].includes(v)); UI.close();
+  $('openMenu').classList.toggle('cur', ['partite', 'errori', 'visione', 'aperture', 'teoria', 'tattiche', 'finali', 'impara'].includes(v)); UI.close();
   if (v === 'teoria') Th.show(th || 'siciliana');
   if (!An.running) engine.stop();
-  const fn = { partite: () => Gm.show(), home: Home.show, gioca: Play.show, analisi: An.show, aperture: Op.show, tattiche: Tac.show, finali: Fin.show }[v];
+  if (route.prev && route.prev !== v) { const h = { puzzle: PZ, errori: ER, visione: VS }[route.prev]; h && h.hide && h.hide(); } route.prev = v;
+  const fn = { partite: () => Gm.show(), home: Home.show, gioca: Play.show, analisi: An.show, aperture: Op.show, tattiche: Tac.show, finali: Fin.show, puzzle: () => PZ.show(), errori: () => ER.show(), visione: () => VS.show() }[v];
   fn && fn(); window.scrollTo(0, 0);
 }
 
@@ -539,7 +542,7 @@ const Play = {
     engine.run(this.g.fen(), { depth: 14 }).then(r => {
       if (tok !== this.tok || !r.best) return; const h = this.g.history({ verbose: true }); const lm = h[h.length - 1];
       this.b.set(this.g.fen(), { last: lm ? [lm.from, lm.to] : null, arrows: [{ from: r.best.slice(0, 2), to: r.best.slice(2, 4), c: 'g' }] });
-      const c = new Chess(this.g.fen()); const m = uciMove(c, r.best); $('pStatus').textContent = 'Suggerimento: ' + itSan(m.san);
+      let idea = ''; try { idea = XP.idea(this.g.fen(), r.lines[0] ? r.lines[0].pv : [r.best]); } catch (e) {} $('pStatus').textContent = 'Suggerimento: ' + (idea || itSan(uciMove(new Chess(this.g.fen()), r.best).san));
     });
   },
   show() { Play.sync(); if (!Play.over && !Play.g.game_over() && Play.g.turn() !== Play.me) Play.engineMove(); }
@@ -643,6 +646,8 @@ const An = {
     let h = `<div class="row"><b style="font-size:17px">${esc(num + itSan(p.san) + sym)}</b><span class="tag c-${r.cls}">${lab}</span><span class="mute">${esc(fmt(this.ev[this.ix - 1]))} → ${esc(fmt(this.ev[this.ix]))}</span></div>`;
     if (r.bestSan && !['book', 'best'].includes(r.cls)) h += `<p style="margin:6px 0 0">La mossa migliore era <b>${esc(itSan(r.bestSan))}</b> (${esc(fmt(this.ev[this.ix - 1]))}). Linea: <span class="mute">${esc(r.line)}</span></p>`;
     if (r.cls === 'book') h += `<p style="margin:6px 0 0" class="mute">Mossa di teoria${nameAt(p.fen) ? ': ' + esc(nameAt(p.fen)) : ''}.</p>`;
+    if (!r.why) { try { r.why = XP.move(this.pos[this.ix - 1].fen, p.uci, { bestPv: this.best[this.ix - 1], replyPv: this.best[this.ix], evB: this.ev[this.ix - 1], evA: this.ev[this.ix], cls: r.cls }); } catch (e) { r.why = { text: '' }; } }
+    if (r.why.text && r.cls !== 'book') h += `<p class="explain"><b>In parole semplici:</b> ${esc(r.why.text)}</p>`;
     el.innerHTML = h;
   },
   moveNum(i) { const f = this.pos[0].fen.split(' '); const startW = f[1] === 'w'; const ply = i - 1 + (startW ? 0 : 1); const n = +f[5] + Math.floor(ply / 2); return n + (ply % 2 === 0 ? '. ' : '… '); },
@@ -711,19 +716,9 @@ const An = {
       <div class="acc"><div class="card"><div class="small mute">${esc(W)}</div><div class="big">${avg('w')}%</div><div class="small mute">precisione${this.ext && this.ext.w != null ? ' · ' + esc(this.ext.src) + ' ' + esc(Number(this.ext.w).toFixed(1)) + '%' : ''}</div></div>
       <div class="card"><div class="small mute">${esc(B)}</div><div class="big">${avg('b')}%</div><div class="small mute">precisione${this.ext && this.ext.b != null ? ' · ' + esc(this.ext.src) + ' ' + esc(Number(this.ext.b).toFixed(1)) + '%' : ''}</div></div></div>
       <table class="cnt" style="margin-top:10px"><tr><td></td><td class="small mute">Bianco</td><td class="small mute">Nero</td></tr>${rows}</table>`;
-    const mineCnt = this.me ? rep.filter((r, i) => r && ['mistake', 'blunder'].includes(r.cls) && this.pos[i - 1].fen.split(' ')[1] === this.me && r.bestSan).length : 0;
-    if (this.me) h += `<div class="row" style="margin-top:10px"><button id="aSaveMine" class="pri" ${mineCnt ? '' : 'disabled'}>Salva i miei ${mineCnt} errori come esercizi</button></div>`;
-    else h += `<p class="small mute" style="margin-top:10px">Scegli «Io giocavo…» prima di analizzare per trasformare i tuoi errori in esercizi.</p>`;
+    if (this.me) { const added = ER.fromAnalysis(this); h += `<p class="small" style="margin-top:10px">${added ? `Ho aggiunto <b>${added}</b> tuoi errori all'allenamento: li trovi in <a href="#errori">Errori</a>.` : 'I tuoi errori di questa partita sono già nel tuo allenamento, oppure non ne hai fatti di gravi.'}</p>`; }
+    else h += `<p class="small mute" style="margin-top:10px">Scegli «Io giocavo…» prima di analizzare: i tuoi errori diventeranno esercizi da ripassare in «Errori».</p>`;
     $('aSummary').innerHTML = h; $('aSummary').hidden = false;
-    const sb = $('aSaveMine'); if (sb) sb.onclick = () => {
-      let added = 0;
-      rep.forEach((r, i) => {
-        if (!r || !['mistake', 'blunder'].includes(r.cls) || this.pos[i - 1].fen.split(' ')[1] !== this.me || !r.bestSan) return;
-        const fen = this.pos[i - 1].fen; if (S.mine.some(m => m.fen === fen)) return;
-        S.mine.push({ id: 'my-' + Date.now().toString(36) + i, fen, sol: r.bestSan, played: this.pos[i].san, name: (W + ' – ' + B).slice(0, 60), mv: this.moveNum(i) + itSan(this.pos[i].san) }); added++;
-      });
-      S.mine = S.mine.slice(-200); save(); sb.textContent = added ? `Aggiunti ${added} esercizi in Tattiche → I miei errori` : 'Esercizi già salvati'; sb.disabled = true;
-    };
     this.list();
   },
   graph() {
@@ -744,7 +739,8 @@ const An = {
     engine.run(n.fen, {
       depth: 20, multipv: 3, onInfo: r => {
         if (tok !== this.ltok) return;
-        $('aLines').innerHTML = `<p class="engst">Stockfish 19 · profondità ${r.depth}</p>` + r.lines.filter(Boolean).map(l => `<div data-u="${esc(l.pv[0])}" style="cursor:pointer"><b>${esc(fmt(l))}</b> ${esc(pvSan(n.fen, l.pv, 8))}</div>`).join('');
+        let idea = ''; if (r.lines[0] && r.depth >= 10) { try { idea = XP.idea(n.fen, r.lines[0].pv); } catch (e) {} }
+        $('aLines').innerHTML = `<p class="engst">Stockfish 19 · profondità ${r.depth}</p>` + r.lines.filter(Boolean).map(l => `<div data-u="${esc(l.pv[0])}" style="cursor:pointer"><b>${esc(fmt(l))}</b> ${esc(pvSan(n.fen, l.pv, 8))}</div>`).join('') + (idea ? `<p class="explain"><b>L'idea:</b> ${esc(idea)} ${esc(cap1(XP.words(r.lines[0], n.fen.split(' ')[1])))} per chi muove.</p>` : '');
         if (r.lines[0] && (this.v || !this.rep)) setEvBar($('aEv'), r.lines[0]);
       }
     });
@@ -1005,10 +1001,3 @@ const Fin = {
 
 // ============ Impara: indice ============
 document.querySelector('#v-impara .toc').addEventListener('click', e => { const a = e.target.closest('a[data-to]'); if (a) { e.preventDefault(); $(a.dataset.to).scrollIntoView({ behavior: 'smooth' }); } });
-
-// ============ Avvio ============
-UI.init(); Gm.init(); Home.init(); Play.init(); An.init(); Op.init(); Th.init(); Tac.init(); Fin.init();
-addEventListener('hashchange', route); route();
-if ('serviceWorker' in navigator && /github\.io$|localhost/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
-addEventListener('claude:export', e => e.detail.setRows && e.detail.setRows('#oList', OPENINGS.flatMap(o => o.lines.map(l => ({ Apertura: o.name, Variante: l.name, Mosse: l.moves })))));
-}
