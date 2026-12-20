@@ -1000,5 +1000,6 @@ document.querySelector('#v-impara .toc').addEventListener('click', e => { const 
 // ============ Avvio ============
 UI.init(); Gm.init(); Home.init(); Play.init(); An.init(); Op.init(); Th.init(); Tac.init(); Fin.init();
 addEventListener('hashchange', route); route();
+if ('serviceWorker' in navigator && /github\.io$|localhost/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 addEventListener('claude:export', e => e.detail.setRows && e.detail.setRows('#oList', OPENINGS.flatMap(o => o.lines.map(l => ({ Apertura: o.name, Variante: l.name, Mosse: l.moves })))));
 }
